@@ -1,0 +1,9 @@
+# Raw REFIT large CSV files
+data/raw/*.csv
+CLEAN_House*.csv
+
+# Python & Jupyter cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
