@@ -1,0 +1,9 @@
+,value
+n_rows,75170
+n_houses,6
+time_min,2013-09-17 22:00:00
+time_max,2015-07-10 11:00:00
+negative_aggregate_rows,0
+negative_baseload_rows,0
+reconstruction_abs_error_mean_W,0.0038967989251838093
+reconstruction_abs_error_max_W,292.922375205394
