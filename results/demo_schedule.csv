@@ -1,0 +1,4 @@
+Appliance,Start_hour,Duration_h,Power_W
+Washing machine,18,2,700.0
+Dishwasher,19,2,1200.0
+Tumble dryer,21,1,1800.0

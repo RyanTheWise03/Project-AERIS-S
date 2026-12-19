@@ -1,0 +1,2 @@
+cost,PAR,ramp_W,preference_deviation_h,RSC,reschedule_count,changed_appliances,stability_limit_exceeded,accepted_new_schedule,decision_reason,global_improvement
+2.368803709777163,4.226967966122935,316.87694683761407,1.0,0.0,0,[],False,True,No complete feasible previous schedule.,

@@ -1,0 +1,16 @@
+House,Column,Appliance,Rows,Missing_pct,Active_hours,Active_pct,Mean_active_W,P95_active_W,Max_W
+House1,Appliance4,Washer dryer,13555,0.0,113,0.834,142.44,397.62,637.11
+House1,Appliance5,Washing machine,13555,0.0,630,4.648,187.72,437.07,2256.0
+House1,Appliance6,Dishwasher,13555,0.0,254,1.874,567.77,979.0,1007.55
+House11,Appliance3,Washing machine,8442,0.0,219,2.594,112.08,465.84,1136.06
+House11,Appliance4,Dishwasher,8442,0.0,88,1.042,190.37,684.43,1239.93
+House2,Appliance2,Washing machine,11470,0.0,838,7.306,245.13,645.47,1148.7
+House2,Appliance3,Dishwasher,11470,0.0,1248,10.881,539.79,946.07,2201.1
+House3,Appliance4,Tumble dryer,13124,0.0,1057,8.054,543.7,1401.42,2452.16
+House3,Appliance5,Dishwasher,13124,0.0,935,7.124,605.71,1116.58,2132.85
+House3,Appliance6,Washing machine,13124,0.0,1214,9.25,263.7,662.01,1333.87
+House4,Appliance4,Washing machine 1,13861,0.0,114,0.822,461.26,1030.82,1436.85
+House4,Appliance5,Washing machine 2,13861,0.0,417,3.008,341.65,737.16,2361.71
+House5,Appliance2,Tumble dryer,14718,0.0,2008,13.643,525.94,1299.89,2443.77
+House5,Appliance3,Washing machine,14718,0.0,1801,12.237,179.34,495.48,2129.0
+House5,Appliance4,Dishwasher,14718,0.0,1918,13.032,139.45,581.12,2337.6
