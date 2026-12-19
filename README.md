@@ -1,137 +1,239 @@
 # AERIS-S: Adaptive, Stability-Aware Rolling Scheduling
 
-AERIS-S is a research prototype for household energy-load scheduling. The project combines one-step-ahead exponential moving average (EMA) forecasting, entropy-weighted TOPSIS candidate selection, and a rolling rescheduling mechanism with a stability constraint.
+## 1. Project Overview
 
-The repository contains the implementation scripts, data-preparation utilities, benchmark evaluation code, and example result files used during the study.
+AERIS-S is a research framework for adaptive household energy-load scheduling. It combines short-term load forecasting, multi-criteria decision-making, and rolling rescheduling to evaluate how flexible household appliances can be scheduled under time-varying electricity tariffs and operational constraints.
 
-> **Research and reproducibility note.** This repository contains experimental code. Appliance operating windows, preferred start times, time-of-use (TOU) prices, and some appliance power/duration profiles are simulation assumptions or estimates; they are not all directly measured user preferences or complete appliance-cycle measurements in REFIT. See [Assumptions and limitations](#assumptions-and-limitations) before interpreting results.
+The framework integrates the following components:
 
-## Repository structure
+- **Exponential Moving Average (EMA):** one-step-ahead forecasting of household base load.
+- **Entropy-weighted TOPSIS:** multi-criteria ranking of feasible appliance scheduling candidates.
+- **Rolling Rescheduling:** periodic reassessment of future appliance schedules based on observed forecast errors.
+- **Rescheduling Stability Constraint (RSC):** a mechanism for limiting excessive changes to previously selected schedules.
+- **Benchmark Evaluation:** comparison with alternative scheduling strategies and a reference MILP formulation.
+
+The project is implemented in Python and evaluated using REFIT-derived household electricity data for six households.
+
+## 2. Repository Structure
 
 ```text
 AERIS-S/
 ├── data/
-│   ├── all_houses_merged.csv       # Input used by the cleaning pipeline
-│   ├── all_houses_clean.csv        # Cleaned data used by the REFIT runner
-│   └── hourly_House*.csv           # Optional per-house hourly inputs for benchmarks
-├── results/                        # Generated tables, schedules, and diagnostic outputs
-├── appliance_profiles.py           # Initial appliance profile extraction
-├── clean_data.py                   # Data cleaning and BaseLoad_W construction
-├── config.py                       # Starter/demo configuration and appliance mapping
-├── data_validation.py              # Input loading and validation
-├── diagnose_data.py                # Data diagnostics
-├── entropy.py                      # Entropy weighting
-├── evaluate_benchmarks.py          # Baseline, user-profile, sensitivity, and MILP comparison
-├── experiments.py                  # Demonstration experiment utilities
-├── main.py                         # Starter pipeline / smoke test
-├── prediction.py                   # EMA forecasting and evaluation helpers
-├── rolling_scheduler.py             # Rolling rescheduling logic
-├── run_aeris_refit.py               # Main AERIS-S experiment on REFIT-derived data
-├── scheduler.py                     # Candidate generation and TOPSIS scheduling
-├── topsis.py                        # TOPSIS ranking
-├── tune_ema.py                      # EMA parameter tuning utility
-├── test_*.py                        # Focused tests / smoke tests
-├── requirements.txt
-└── README.md
+│   ├── all_houses_merged.csv
+│   ├── all_houses_clean.csv
+│   └── hourly_House3.csv
+│
+├── results/
+│   ├── aeris_refit_hourly_decisions.csv
+│   ├── aeris_refit_daily_schedules.csv
+│   ├── benchmark_comparison_summary.csv
+│   ├── user_profiles_comparison.csv
+│   ├── sensitivity_analysis.csv
+│   └── other diagnostic and experimental outputs
+│
+├── appliance_profiles.py
+├── clean_data.py
+├── config.py
+├── data_validation.py
+├── diagnose_data.py
+├── entropy.py
+├── evaluate_benchmarks.py
+├── experiments.py
+├── inspect_hourly.py
+├── inspect_problem.py
+├── inspect_results.py
+├── main.py
+├── prediction.py
+├── rolling_scheduler.py
+├── run_aeris_refit.py
+├── scheduler.py
+├── scheduler_old.py
+├── test_*.py
+├── topsis.py
+├── tune_ema.py
+└── requirements.txt
 ```
 
-## Requirements
+## 3. Requirements and Installation
 
-- Python 3.10 or later is recommended.
-- Install the Python packages listed below. `scipy` is required by the MILP benchmark script.
+### Software Requirements
+
+- Python 3.10 or later
+- NumPy
+- pandas
+- Matplotlib
+- SciPy
+
+### Install Dependencies
+
+Clone the repository and move to its root directory:
 
 ```bash
-python -m pip install -r requirements.txt scipy
+git clone https://github.com/RyanTheWise03/Project-AERIS-S.git
+cd Project-AERIS-S
 ```
 
-The current `requirements.txt` lists NumPy, pandas, and Matplotlib. SciPy is additionally required by `evaluate_benchmarks.py` for the MILP solver.
+Install the required Python packages:
 
-## Data preparation
+```bash
+python -m pip install -r requirements.txt
+```
 
-The main REFIT experiment expects the cleaned file:
+The dependency versions and minimum requirements are specified in `requirements.txt`. SciPy is included because it is required by the MILP benchmark implementation.
+
+## 4. Data Preparation
+
+The main experiment uses the cleaned dataset:
 
 ```text
 data/all_houses_clean.csv
 ```
 
-To regenerate it from the merged input, place `all_houses_merged.csv` in `data/` and run:
+The cleaning pipeline can generate this file from:
+
+```text
+data/all_houses_merged.csv
+```
+
+Run:
 
 ```bash
 python clean_data.py
 ```
 
-The cleaning script writes `data/all_houses_clean.csv` and `results/data_quality_report.csv`. It derives the estimated non-shiftable/base-load series as:
+The cleaning process:
+
+1. Converts timestamps and relevant measurements to appropriate data types.
+2. Identifies inconsistent or missing aggregate and shiftable-load measurements.
+3. Calculates the estimated base-load series.
+4. Saves the cleaned dataset.
+5. Generates a data-quality report.
+
+The estimated base load is calculated as:
 
 ```text
 BaseLoad_W = Aggregate - Shiftable_Total_W
 ```
 
-Rows with missing aggregate/shiftable values or shiftable consumption exceeding aggregate consumption by more than the script's tolerance are excluded from BaseLoad_W by setting it to missing.
+Rows with missing or inconsistent measurements are excluded from base-load modelling by assigning missing values to `BaseLoad_W`.
 
-The merged input is expected to contain at least the following fields:
+The merged input dataset is expected to contain at least:
 
 - `Time`
 - `House`
 - `Aggregate`
 - `Shiftable_Total_W`
-- appliance-level columns referenced by the mapping in `config.py`
+- Appliance-level measurement columns used by the project configuration.
 
-Alternatively, the benchmark script can load individual files named `data/hourly_House1.csv`, `data/hourly_House2.csv`, etc. If those files are absent, it attempts to use `all_houses_clean.csv` (or `all_houses_merged.csv`) and derive the base load.
+### Data Validation
 
-**Data access and licensing:** REFIT is an external dataset. Obtain it from its official provider and comply with its access terms and licence. Do not publish raw data files in this repository unless redistribution is explicitly permitted. If the data cannot be redistributed, upload the code and provide instructions for obtaining the data separately.
+To validate the input dataset and generate dataset-level statistics, run:
 
-## Running the experiments
+```bash
+python data_validation.py
+```
 
-Run commands from the repository root.
+This script checks the required columns, processes timestamps and numerical measurements, and generates:
 
-### 1. Main AERIS-S experiment
+- `results/data_quality_report.csv`
+- `results/dataset_summary.csv`
+
+## 5. Running the Experiments
+
+All commands should be executed from the repository root.
+
+### 5.1 Main AERIS-S Experiment
+
+Run the main experiment using:
 
 ```bash
 python run_aeris_refit.py
 ```
 
-This script runs the AERIS-S workflow for the configured households and writes detailed hourly decisions, daily schedules, and household summaries to `results/`. The experiment configuration is defined near the beginning of `run_aeris_refit.py`, including:
+The experiment processes the configured households:
 
-- EMA smoothing factor (`ALPHA`)
-- rolling trigger threshold (`DELTA`)
-- rolling forecast window (`WINDOW_H`)
-- minimum TOPSIS improvement (`IMPROVEMENT_EPSILON`)
-- rolling stability limit (`MAX_RSC`)
+- House1
+- House2
+- House3
+- House4
+- House5
+- House11
 
-### 2. Benchmark comparison
+The main implementation performs EMA forecasting, initial appliance scheduling, hourly rolling evaluation, and stability-aware rescheduling.
+
+The principal experiment parameters include:
+
+| Parameter | Description |
+|---|---|
+| `ALPHA` | EMA smoothing factor |
+| `DELTA` | Rolling forecast-error trigger threshold |
+| `WINDOW_H` | Forecast-error evaluation window |
+| `IMPROVEMENT_EPSILON` | Minimum required scheduling improvement |
+| `MAX_RSC` | Maximum permitted rescheduling stability measure |
+
+The main experiment saves two CSV files:
+
+- `results/aeris_refit_hourly_decisions.csv`
+- `results/aeris_refit_daily_schedules.csv`
+
+The hourly decision file contains forecasting, trigger, acceptance, improvement, and stability information.
+
+The daily schedule file contains the resulting appliance start times and scheduling statuses.
+
+### 5.2 Benchmark Evaluation
+
+Run:
 
 ```bash
 python evaluate_benchmarks.py
 ```
 
-The benchmark script evaluates the following strategies:
+The benchmark implementation compares the following strategies:
 
-- `No-Schedule`
-- `Cheapest-Slot`
-- `Static-TOPSIS`
-- `Rolling-No-Stability`
-- `AERIS-S`
-- `MILP` (reference mixed-integer linear programming formulation)
+1. No-Schedule
+2. Cheapest-Slot
+3. Static-TOPSIS
+4. Rolling-No-Stability
+5. AERIS-S
+6. MILP
 
-It also evaluates three illustrative user-weight profiles and performs a delta-threshold sensitivity run. Outputs are saved under `results/`, including:
+The benchmark also evaluates three illustrative user-weight profiles:
 
-- `benchmark_comparison_summary.csv`
-- `user_profiles_comparison.csv`
-- `sensitivity_analysis.csv`
+- Cost-Oriented
+- Comfort-Oriented
+- Balanced
 
-The benchmark implementation uses the final 20% of each loaded household series as its test segment (`test_start = int(0.8 * len(base))`). The reported benchmark values are averages over complete 24-hour blocks in that segment. Check the code and the generated outputs when reproducing or reporting any numerical result.
+Additionally, a sensitivity analysis is performed using different values of the rolling trigger threshold (`delta`).
 
-**Important:** The MILP formulation is a reference benchmark with its own weighted objective and constraints. It is not mathematically identical to the entropy-TOPSIS multi-criteria selection used by AERIS-S. Comparisons should therefore be interpreted as comparisons between implemented approaches, not as proof that both methods solve an identical optimization problem.
+The benchmark generates:
 
-### 3. Starter pipeline and smoke tests
+- `results/benchmark_comparison_summary.csv`
+- `results/user_profiles_comparison.csv`
+- `results/sensitivity_analysis.csv`
+
+The benchmark uses the final 20% of each loaded household series as its test segment and evaluates complete 24-hour blocks within that segment.
+
+**Benchmark implementation note:** The benchmark script contains its own scheduling and rolling-evaluation implementation. Its results should therefore be interpreted as comparisons between the strategies implemented in that script, rather than as a direct execution of every component of the main experiment runner.
+
+The MILP formulation is a reference optimization benchmark with a different objective formulation from the entropy-weighted TOPSIS approach. It is not mathematically identical to the complete AERIS-S formulation.
+
+### 5.3 Starter Pipeline
+
+Run:
 
 ```bash
 python main.py
 ```
 
-`main.py` is a starter/demo pipeline. It validates data, extracts initial appliance profiles, runs an EMA example, and attempts a synthetic scheduler demonstration. Its demonstration output should not be confused with the main REFIT experiment output from `run_aeris_refit.py`.
+This script provides a starter demonstration of data validation, appliance-profile extraction, EMA forecasting, and synthetic scheduling.
 
-Run the component checks individually from the repository root, for example:
+Its demonstration outputs should not be confused with the main REFIT experiment.
+
+## 6. Testing
+
+The repository includes individual component tests.
+
+Run the tests from the project root, for example:
 
 ```bash
 python test_entropy.py
@@ -141,62 +243,60 @@ python test_rolling.py
 python test_clean_ema.py
 ```
 
-These scripts use assertions and print their results; they are lightweight component checks, not a substitute for reproducing the full experiments.
+These scripts provide focused checks of individual components and are intended as lightweight tests rather than a complete end-to-end validation suite.
 
-## Output files
+## 7. Methodological Overview
 
-The `results/` directory may contain generated files such as:
+The AERIS-S workflow consists of the following stages:
 
-| File | Description |
-|---|---|
-| `aeris_refit_hourly_decisions.csv` | Hourly forecasting/rolling decision records |
-| `aeris_refit_daily_schedules.csv` | Daily schedules produced by the REFIT experiment |
-| `aeris_refit_house_summary.csv` | Household-level summary generated by the runner |
-| `benchmark_comparison_summary.csv` | Average metrics for benchmark strategies |
-| `user_profiles_comparison.csv` | Results under the illustrative user-weight profiles |
-| `sensitivity_analysis.csv` | Results for the configured delta values |
-| `dataset_summary.csv` | Dataset summary |
-| `data_quality_report.csv` | Data-quality counts from cleaning |
-| `appliance_profiles_initial.csv` | Initial estimated appliance profiles |
+1. **Data Preparation:** construct an estimated base-load series from aggregate consumption and selected appliance measurements.
+2. **Load Forecasting:** generate one-step-ahead base-load forecasts using EMA.
+3. **Initial Scheduling:** generate feasible appliance start-time candidates and rank them using entropy-weighted TOPSIS.
+4. **Rolling Monitoring:** compare observed load with forecast values and evaluate whether rescheduling should be triggered.
+5. **Stability-Aware Rescheduling:** assess candidate schedules using improvement and rescheduling-stability conditions.
+6. **Performance Evaluation:** evaluate scheduling outcomes using energy cost, peak-to-average ratio (PAR), load ramp, preference deviation, rescheduling activity, and execution time.
 
-Exact output files depend on which scripts have been run. Re-run the relevant script to regenerate its outputs.
+For implementation details, refer to:
 
-## Method overview
+- `prediction.py`
+- `entropy.py`
+- `topsis.py`
+- `scheduler.py`
+- `rolling_scheduler.py`
+- `run_aeris_refit.py`
+- `evaluate_benchmarks.py`
 
-1. **Data preparation:** construct an estimated base-load series from aggregate consumption and the selected shiftable-appliance measurements.
-2. **Forecasting:** generate one-step-ahead base-load forecasts using EMA.
-3. **Initial scheduling:** generate feasible appliance start-time candidates and rank them using entropy-weighted TOPSIS with user preference weights.
-4. **Rolling operation:** monitor forecast deviations and reconsider future appliance start times when the rolling trigger is activated.
-5. **Stability screening:** accept a revised schedule only when the implemented improvement and rescheduling-stability conditions are satisfied.
-6. **Evaluation:** compare the implemented scheduling strategies using cost, peak-to-average ratio (PAR), load ramp, preference deviation, rescheduling activity, and execution time, as available in each output.
+## 8. Assumptions and Limitations
 
-For the exact mathematical definitions and implementation details, consult `scheduler.py`, `rolling_scheduler.py`, `run_aeris_refit.py`, and `evaluate_benchmarks.py`.
+The following assumptions should be considered when interpreting the experimental results:
 
-## Assumptions and limitations
+- Appliance operating windows, preferred start times, preference weights, and time-of-use tariffs are simulation assumptions rather than directly measured REFIT user preferences.
+- The base-load series is estimated by subtracting selected shiftable-appliance consumption from aggregate household consumption. It is not a direct measurement of every non-shiftable household load.
+- Appliance power and operating durations are model estimates. Hourly measurements cannot fully represent the internal power phases of appliance cycles.
+- The benchmark MILP uses a different objective formulation from the AERIS-S multi-criteria scheduling method.
+- The scheduling procedure includes heuristic and greedy decision-making components and does not guarantee global optimality.
+- Execution time depends on hardware, software versions, input size, and the measurement procedure.
+- Experimental results should be associated with the exact code version, input data, and parameter configuration used to generate them.
 
-- REFIT provides measured household electricity data, but it does not directly provide the synthetic TOU tariff, user preferred start times, preference weights, or all operating-window assumptions used here.
-- The base-load series is an estimate obtained by subtracting selected shiftable-appliance consumption from aggregate consumption. It should not be described as a direct measurement of every non-shiftable household load.
-- Appliance power and duration values are estimates derived for the scheduling model. Hourly data cannot fully represent the internal power phases of an appliance cycle; higher-frequency data would be needed for more detailed cycle modelling.
-- The benchmark MILP uses a different objective formulation from AERIS-S and does not include every AERIS-S criterion/constraint. Treat it as a reference benchmark, not an identical reformulation.
-- Runtime depends on hardware, software versions, input size, and timing scope. Report the measurement protocol alongside runtime comparisons.
-- The scheduling implementation is heuristic/greedy in parts and does not guarantee a globally optimal schedule.
-- Experimental results should be reported only after verifying that the input files, code version, and generated CSVs correspond to the same experiment.
+## 9. Reproducibility
 
-## Reproducibility checklist
+For reproducible experiments:
 
-Before publishing results or submitting the repository with a paper:
+1. Record the Python and dependency versions.
+2. Keep the input dataset and household selection consistent across experiments.
+3. Record the parameter values used in each experiment.
+4. Regenerate result files from the corresponding scripts.
+5. Verify that reported numerical results match the generated outputs.
+6. Record the Git commit hash associated with the experimental results.
 
-1. Record the Python and package versions.
-2. State the source and version of the REFIT data and how it can be accessed.
-3. Keep the experiment parameters and household selection unchanged between reported runs, or document every change.
-4. Regenerate the result CSVs from the scripts and check that the reported paper values match them.
-5. Do not commit credentials, private data, temporary files, or REFIT data unless redistribution is permitted.
-6. Include the commit hash (or release tag) corresponding to the code used for the paper.
+## 10. Citation
 
-## Citation
+If this repository is used in academic work, please cite the associated AERIS-S research paper once its bibliographic details and publication status have been finalized.
 
-If you use this repository, please cite the associated AERIS-S paper once its bibliographic details and publication status are finalized. Until then, cite the repository URL and the exact commit or release used in your work.
+Until then, the repository URL and the exact commit or release used can be cited.
 
-## Contact
+Repository: https://github.com/RyanTheWise03/Project-AERIS-S
 
-For questions about the implementation or reproducibility, please open a GitHub issue in this repository.
+## 11. Contact
+
+For questions, bug reports, or suggestions, please use the GitHub Issues section of this repository.
